@@ -7,12 +7,14 @@ use core::cell::UnsafeCell;
 /// Prefix shared by every request ID
 const COMMON_MAGIC: [u64; 2] = [0xc7b1dd30df4c8b88, 0x0a82e883a194f07b];
 
+const FRAMEBUFFER_MAGIC: [u64; 2] = [0x9d5827dcd881dd75, 0xa3148604f6fab11b];
+const HHDM_MAGIC: [u64; 2] = [0x48dcf1cb8ad2b852, 0x63984e959a98244b];
+
 /// Declares which revision of the protocol's baseline behavior we expect.
 /// Limine zeroes the third word if it honored our request.
 #[repr(C, align(8))]
 pub struct BaseRevision(UnsafeCell<[u64; 3]>);
 unsafe impl Sync for BaseRevision {}
-
 impl BaseRevision {
     pub const fn new(revision: u64) -> Self {
         Self(UnsafeCell::new([
@@ -97,6 +99,7 @@ pub struct FramebufferRequest {
     revision: u64,
     response: UnsafeCell<*const FramebufferResponse>,
 }
+
 unsafe impl Sync for FramebufferRequest {}
 
 impl FramebufferRequest { 
@@ -105,8 +108,8 @@ impl FramebufferRequest {
             id: [
                 COMMON_MAGIC[0],
                 COMMON_MAGIC[1],
-                0x9d5827dcd881dd75,
-                0xa3148604f6fab11b,
+                FRAMEBUFFER_MAGIC[0],
+                FRAMEBUFFER_MAGIC[1],
             ],
             revision: 0,
             response: UnsafeCell::new(core::ptr::null()),
@@ -114,6 +117,40 @@ impl FramebufferRequest {
     }
 
     pub fn response(&self) -> Option<&'static FramebufferResponse> {
+        unsafe { self.response.get().read_volatile().as_ref() }
+    }
+}
+
+#[repr(C)]
+pub struct HHDMResponse {
+    pub revision: u64,
+    offset: u64,
+}
+
+#[repr(C)]
+pub struct HHDMRequest {
+    id: [u64; 4],
+    revision: u64,
+    response: UnsafeCell<*const HHDMResponse>,
+}
+
+unsafe impl Sync for HHDMRequest {}
+
+impl HHDMRequest {
+    pub const fn new() -> Self {
+        Self {
+            id: [
+                COMMON_MAGIC[0],
+                COMMON_MAGIC[1],
+                HHDM_MAGIC[0],
+                HHDM_MAGIC[1],
+            ],
+            revision: 0,
+            response: UnsafeCell::new(core::ptr::null()),
+        }
+    }
+
+    pub fn response(&self) -> Option<&'static HHDMResponse> {
         unsafe { self.response.get().read_volatile().as_ref() }
     }
 }

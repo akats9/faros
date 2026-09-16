@@ -1,4 +1,4 @@
-.PHONY: all run clean distclean
+.PHONY: all run cargo-build clean distclean
 
 OUTPUT := faros.iso
 KERNEL := target/aarch64-unknown-none-softfloat/debug/kernel
@@ -14,8 +14,10 @@ $(LIMINE):
 	tar -xzf third_party/limine.tar.gz -C third_party
 	mv third_party/limine-binary $(LIMINE)
 
-$(KERNEL):
+cargo-build:
 	cargo build
+
+$(KERNEL): cargo-build
 
 $(OUTPUT): $(KERNEL) $(LIMINE) boot/limine.conf
 	rm -rf iso_root
