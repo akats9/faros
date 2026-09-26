@@ -8,6 +8,9 @@ mod limine;
 use core::panic::PanicInfo;
 use spin::Once;
 
+use crate::mm::paging;
+use crate::io::serial::*;
+
 #[used]
 #[unsafe(link_section = ".limine_requests")]
 static BASE_REVISION: limine::BaseRevision = limine::BaseRevision::new(6);
@@ -18,7 +21,15 @@ static FRAMEBUFFER: limine::FramebufferRequest = limine::FramebufferRequest::new
 
 #[used]
 #[unsafe(link_section = ".limine_requests")]
-static HHDM: limine::HHDMRequest = limine::HHDMRequest::new();
+pub static HHDM_REQUEST: limine::HHDMRequest = limine::HHDMRequest::new();
+
+#[used]
+#[unsafe(link_section = ".limine_requests")]
+static MEMMAP_REQUEST: limine::MemMapRequest = limine::MemMapRequest::new();
+
+#[used]
+#[unsafe(link_section = ".limine_requests")]
+static EXECUTABLE_ADDR_REQUEST: limine::ExecutableAddressRequest = limine::ExecutableAddressRequest::new();
 
 #[used]
 #[unsafe(link_section = ".limine_requests_start")]
@@ -36,8 +47,6 @@ pub extern "C" fn kmain() -> ! {
         halt();
     }
     
-    let Some(hhdm_response) = HHDM.response() else { halt(); };
-    
     let Some(fb_response) = FRAMEBUFFER.response() else {
         halt();
     };
@@ -47,6 +56,11 @@ pub extern "C" fn kmain() -> ! {
             graphics::draw(fb);
         }
     }
+
+    paging::paging_bringup();
+
+    unsafe { uart_enable_rxim(); }
+    uart_write_byte('a' as u8);
     
     halt();
 }
@@ -56,7 +70,7 @@ fn panic(_info: &PanicInfo) -> ! {
     halt()
 }
 
-fn halt() -> ! {
+pub fn halt() -> ! {
     loop {
         unsafe {
             core::arch::asm!("wfi")
@@ -79,3 +93,4 @@ pub fn boot_info() -> &'static BootInfo {
 mod arch;
 mod graphics;
 mod mm;
+mod io;

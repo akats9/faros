@@ -4,11 +4,16 @@
 
 use core::cell::UnsafeCell;
 
+use crate::{limine::MemmapEntryType::{Reserved, Usable}, mm::{PhysicalAddress, VirtualAddress}};
+
 /// Prefix shared by every request ID
 const COMMON_MAGIC: [u64; 2] = [0xc7b1dd30df4c8b88, 0x0a82e883a194f07b];
 
 const FRAMEBUFFER_MAGIC: [u64; 2] = [0x9d5827dcd881dd75, 0xa3148604f6fab11b];
 const HHDM_MAGIC: [u64; 2] = [0x48dcf1cb8ad2b852, 0x63984e959a98244b];
+const MEMMAP_MAGIC: [u64; 2] = [0x67cf3d9d378a806f, 0xe304acdfc50c3c62];
+const EXECUTABLE_ADDR_MAGIC: [u64; 2] = [0x71ba76863cc55f63, 0xb2644a48c516a487];
+const DTB_MAGIC: [u64; 2] = [0xb40ddb48fb54bac7, 0x545081493f81ffb7];
 
 /// Declares which revision of the protocol's baseline behavior we expect.
 /// Limine zeroes the third word if it honored our request.
@@ -127,6 +132,12 @@ pub struct HHDMResponse {
     offset: u64,
 }
 
+impl HHDMResponse {
+    pub fn offset(&self) -> u64 {
+        self.offset
+    } 
+}
+
 #[repr(C)]
 pub struct HHDMRequest {
     id: [u64; 4],
@@ -151,6 +162,185 @@ impl HHDMRequest {
     }
 
     pub fn response(&self) -> Option<&'static HHDMResponse> {
+        unsafe { self.response.get().read_volatile().as_ref() }
+    }
+}
+
+#[repr(C)]
+pub struct MemMapResponse {
+    revision: u64,
+    entry_count: u64,
+    entries: *const *const MemmapEntry,
+}
+
+impl MemMapResponse {
+    pub fn entries(&self) -> &'static [&'static MemmapEntry] {
+        unsafe {
+            core::slice::from_raw_parts(
+                self.entries as *const &'static MemmapEntry,
+                self.entry_count as usize,
+            )
+        }
+    }
+}
+
+#[derive(PartialEq)]
+pub enum MemmapEntryType {
+    Usable = 0,
+    Reserved = 1,
+    AcpiReclaimable = 2,
+    AcpiNvs = 3,
+    BadMemory = 4,
+    BootloaderReclaimable = 5,
+    ExecutableAndModules = 6,
+    Framebuffer = 7,
+    ReservedMapped = 8,
+    Unknown,
+}
+
+impl TryFrom<u64> for MemmapEntryType {
+    type Error = ();
+
+    fn try_from(value: u64) -> Result<Self, Self::Error> {
+        match value {
+            0 => Ok(MemmapEntryType::Usable),
+            1 => Ok(MemmapEntryType::Reserved),
+            2 => Ok(MemmapEntryType::AcpiReclaimable),
+            3 => Ok(MemmapEntryType::AcpiNvs),
+            4 => Ok(MemmapEntryType::BadMemory),
+            5 => Ok(MemmapEntryType::BootloaderReclaimable),
+            6 => Ok(MemmapEntryType::ExecutableAndModules),
+            7 => Ok(MemmapEntryType::Framebuffer),
+            8 => Ok(MemmapEntryType::ReservedMapped),
+            _ => Err(()),
+        }
+    }
+}
+
+#[repr(C)]
+pub struct MemmapEntry {
+    base: u64,
+    length: u64,
+    entry_type: u64,
+}
+
+impl MemmapEntry {
+    pub fn entry_type(&self) -> MemmapEntryType {
+        MemmapEntryType::try_from(self.entry_type).unwrap_or(MemmapEntryType::Unknown)
+    }
+
+    pub fn base(&self) -> u64 {
+        self.base
+    }
+
+    pub fn length(&self) -> u64 {
+        self.length
+    }
+}
+
+#[repr(C)]
+pub struct MemMapRequest {
+    id: [u64; 4],
+    revision: u64,
+    response: UnsafeCell<*const MemMapResponse>,
+}
+
+unsafe impl Sync for MemMapRequest {}
+
+impl MemMapRequest {
+    pub const fn new() -> Self {
+        Self {
+            id: [
+                COMMON_MAGIC[0],
+                COMMON_MAGIC[1],
+                MEMMAP_MAGIC[0],
+                MEMMAP_MAGIC[1],
+            ],
+            revision: 0,
+            response: UnsafeCell::new(core::ptr::null()),
+        }
+    }
+
+    pub fn response(&self) -> Option<&'static MemMapResponse> {
+        unsafe { self.response.get().read_volatile().as_ref() }
+    }
+}
+
+#[repr(C)]
+pub struct ExecutableAddressResponse {
+    revision: u64,
+    physical_base: u64,
+    virtual_base: u64,
+}
+
+impl ExecutableAddressResponse {
+    pub fn phys(&self) -> PhysicalAddress {
+        PhysicalAddress::new(self.physical_base)
+    }
+
+    pub fn virt(&self) -> VirtualAddress {
+        VirtualAddress::new(self.virtual_base)
+    }
+}
+
+#[repr(C)]
+pub struct ExecutableAddressRequest {
+    id: [u64; 4],
+    revision: u64,
+    response: UnsafeCell<*const ExecutableAddressResponse>,
+}
+
+unsafe impl Sync for ExecutableAddressRequest {}
+
+impl ExecutableAddressRequest {
+    pub const fn new() -> Self {
+        Self {
+            id: [
+                COMMON_MAGIC[0],
+                COMMON_MAGIC[1],
+                EXECUTABLE_ADDR_MAGIC[0],
+                EXECUTABLE_ADDR_MAGIC[1],
+            ],
+            revision: 0,
+            response: UnsafeCell::new(core::ptr::null()),
+        }
+    }
+
+    pub fn response(&self) -> Option<&'static ExecutableAddressResponse> {
+        unsafe { self.response.get().read_volatile().as_ref() }
+    }
+}
+
+#[repr(C)]
+pub struct DTBResponse {
+    revision: u64,
+    dtb_ptr: UnsafeCell<*const u64>,
+}
+
+#[repr(C)]
+pub struct DTBRequest {
+    id: [u64; 4],
+    revision: u64,
+    response: UnsafeCell<*const DTBResponse>,
+}
+
+unsafe impl Sync for DTBRequest {}
+
+impl DTBRequest {
+    pub const fn new() -> Self {
+        Self {
+            id: [
+                COMMON_MAGIC[0],
+                COMMON_MAGIC[1],
+                DTB_MAGIC[0],
+                DTB_MAGIC[1],
+            ],
+            revision: 0,
+            response: UnsafeCell::new(core::ptr::null()),
+        }
+    }
+
+    pub fn response(&self) -> Option<&'static DTBResponse> {
         unsafe { self.response.get().read_volatile().as_ref() }
     }
 }

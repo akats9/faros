@@ -1,11 +1,19 @@
-//! Memory Management services
+//! Memory Management subsystem
 
-use crate::boot_info;
+use core::{
+    ptr, 
+    sync::atomic::{AtomicU64, Ordering}
+};
 
-/// Get the hhdm offset from BOOT_INFO
-fn hhdm_offset() -> u64 {
-    boot_info().hhdm_offset
-} 
+static HHDM: AtomicU64 = AtomicU64::new(0);
+
+pub const PAGE_SIZE: u64 = 0x1000;
+
+/// Get the hhdm offset 
+#[inline]
+pub fn hhdm_offset() -> u64 {
+    HHDM.load(Ordering::Relaxed)
+}
 
 /// Physical address wrapper type
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -45,7 +53,7 @@ impl VirtualAddress {
         self.0 as *const T
     }
 
-    pub fn as_mut_ptr<T>(self) -> *const T {
+    pub fn as_mut_ptr<T>(self) -> *mut T {
         self.0 as *mut T
     }
 
@@ -60,3 +68,6 @@ impl From<PhysicalAddress> for VirtualAddress {
         p.to_hhdm()
     }
 }
+
+pub mod alloc;
+pub mod paging;
