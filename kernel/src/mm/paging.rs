@@ -1,7 +1,8 @@
 use crate::limine::MemmapEntryType;
 use crate::mm::hhdm_offset;
 use crate::mm::{PAGE_SIZE, alloc::alloc_table};
-use crate::{EXECUTABLE_ADDR_REQUEST, MEMMAP_REQUEST, halt};
+use crate::{EXECUTABLE_ADDR_REQUEST, FRAMEBUFFER, MEMMAP_REQUEST, halt};
+use crate::{graphics, limine};
 
 use super::{
     alloc,
@@ -39,7 +40,7 @@ pub const PTE_NORMAL: u64 =
     PTE_INNER_SH |
     PTE_AP_RW |
     PTE_UXN |
-    PTE_PXN |
+    
     pte_attr(0);
 
 /// Kernel text: Normal WB, EL1 RX (no PXN)
@@ -119,7 +120,7 @@ unsafe fn next_table(entry: &mut u64) -> &'static mut [u64; 512] {
         return &mut *table;
     }
 
-    let next_pa = *entry * PA_MASK;
+    let next_pa = *entry & PA_MASK;
     let next_pa = PhysicalAddress::new(next_pa);
     let v = VirtualAddress::from(next_pa).as_mut_ptr() as *mut [u64; 512];
     &mut *v
@@ -170,7 +171,15 @@ pub fn paging_bringup() {
     // UART on QEMU virt
     // TODO: Parse from dtb
     let uart_base = PhysicalAddress::new(0x0900_0000);
-    map.map_page(VirtualAddress::from(uart_base), uart_base, PTE_DEVICE);
+    map.map_range(VirtualAddress::from(uart_base), uart_base, PAGE_SIZE, PTE_DEVICE);
+
+    // check if framebuffer is mapped
+    let Some(fb_response) = FRAMEBUFFER.response() else { halt(); };
+    for fb in fb_response.framebuffers() {
+        if fb.memory_model == limine::MEMORY_MODEL_RGB && fb.bpp == 32 {
+            graphics::set_pixel(fb, fb.height as u32 / 2, fb.width as u32 / 2, 0xff, 0x00, 0x00);
+        }
+    }
 
     switch_ttbr1(map.root_pa());
 }

@@ -53,14 +53,20 @@ pub extern "C" fn kmain() -> ! {
     
     for fb in fb_response.framebuffers() {
         if fb.memory_model == limine::MEMORY_MODEL_RGB && fb.bpp == 32 {
-            graphics::draw(fb);
+            graphics::draw(fb, 0x0);
+        }
+    }
+    
+    paging::paging_bringup();
+    
+    for fb in fb_response.framebuffers() {
+        if fb.memory_model == limine::MEMORY_MODEL_RGB && fb.bpp == 32 {
+            graphics::draw(fb, 0xff);
         }
     }
 
-    paging::paging_bringup();
-
     unsafe { uart_enable_rxim(); }
-    uart_write_byte('a' as u8);
+    serial_println!("Hello world");
     
     halt();
 }

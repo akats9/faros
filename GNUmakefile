@@ -5,6 +5,9 @@ KERNEL := target/aarch64-unknown-none-softfloat/debug/kernel
 LIMINE := third_party/limine
 OVMF   := /opt/homebrew/opt/qemu/share/qemu/edk2-aarch64-code.fd
 
+ARCH     ?= aarch64-unknown-none-softfloat
+BINUTILS ?= aarch64-elf-
+
 all: $(OUTPUT)
 
 $(LIMINE):
@@ -40,6 +43,24 @@ run: $(OUTPUT)
 		-device ramfb \
 		-cdrom $(OUTPUT) \
 		-serial stdio
+
+.PHONY: debug
+debug: $(OUTPUT)
+	qemu-system-aarch64 \
+		-machine virt \
+		-cpu cortex-a72 -m 512M \
+		-bios $(OVMF) \
+		-device ramfb \
+		-cdrom $(OUTPUT) \
+		-serial stdio \
+		-monitor unix:/tmp/qemu-monitor-socket,server,nowait \
+		-s -S
+
+.PHONY: gdb
+gdb: 
+	RUST_GDB=$(BINUTILS)gdb rust-gdb \
+		target/$(ARCH)/debug/kernel \
+		-ex "target remote localhost:1234"
 
 clean: 
 	rm -rf iso_root $(OUTPUT)

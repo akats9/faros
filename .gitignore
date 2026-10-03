@@ -2,3 +2,5 @@
 /iso_root
 /third_party
 *.iso
+.cursor
+./.DS_Store
