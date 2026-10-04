@@ -1,6 +1,6 @@
 use crate::limine::MemmapEntryType;
-use crate::mm::hhdm_offset;
-use crate::mm::{PAGE_SIZE, alloc::alloc_table};
+use crate::arch::aarch64::mm::hhdm_offset;
+use crate::arch::aarch64::mm::{PAGE_SIZE, alloc::alloc_table};
 use crate::{EXECUTABLE_ADDR_REQUEST, FRAMEBUFFER, MEMMAP_REQUEST, halt};
 use crate::{graphics, limine};
 

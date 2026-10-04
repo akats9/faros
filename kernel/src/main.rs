@@ -8,7 +8,6 @@ mod limine;
 use core::panic::PanicInfo;
 use spin::Once;
 
-use crate::mm::paging;
 use crate::io::serial::*;
 
 #[used]
@@ -57,7 +56,7 @@ pub extern "C" fn kmain() -> ! {
         }
     }
     
-    paging::paging_bringup();
+    generic_mm::paging_bringup();
     
     for fb in fb_response.framebuffers() {
         if fb.memory_model == limine::MEMORY_MODEL_RGB && fb.bpp == 32 {
@@ -66,8 +65,10 @@ pub extern "C" fn kmain() -> ! {
     }
 
     unsafe { uart_enable_rxim(); }
+    serial_println!("\n");
     serial_println!("Hello world");
-    
+    //serial_println_prefixed!("faros" ; color: "gb");
+
     halt();
 }
 
@@ -98,5 +99,5 @@ pub fn boot_info() -> &'static BootInfo {
 
 mod arch;
 mod graphics;
-mod mm;
 mod io;
+mod generic_mm;

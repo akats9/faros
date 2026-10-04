@@ -4,7 +4,7 @@
 
 use core::cell::UnsafeCell;
 
-use crate::{limine::MemmapEntryType::{Reserved, Usable}, mm::{PhysicalAddress, VirtualAddress}};
+use crate::{limine::MemmapEntryType::{Reserved, Usable}, generic_mm::{PhysicalAddress, VirtualAddress}};
 
 /// Prefix shared by every request ID
 const COMMON_MAGIC: [u64; 2] = [0xc7b1dd30df4c8b88, 0x0a82e883a194f07b];
