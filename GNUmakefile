@@ -3,7 +3,7 @@
 OUTPUT := faros.iso
 KERNEL := target/aarch64-unknown-none-softfloat/debug/kernel
 LIMINE := third_party/limine
-OVMF   := /opt/homebrew/opt/qemu/share/qemu/edk2-aarch64-code.fd
+OVMF   ?= /opt/homebrew/opt/qemu/share/qemu/edk2-aarch64-code.fd
 
 ARCH     ?= aarch64-unknown-none-softfloat
 BINUTILS ?= aarch64-elf-
