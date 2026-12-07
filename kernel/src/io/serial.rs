@@ -138,7 +138,7 @@ macro_rules! serial_println_prefixed {
     };
     ($fmt:expr ; color: $color:expr) => {
         {
-            let formatted = ::alloc::format!($fmt, );
+            let formatted = alloc::format!($fmt, );
             let color_pre = match $color {
                 "red" => {"\x1b[0;31m"},
                 "green" => {"\x1b[0;32m"},
@@ -146,6 +146,7 @@ macro_rules! serial_println_prefixed {
                 "rb" => {"\x1b[1;31m"},
                 "gb" => {"\x1b[1;32m"},
                 "yb" => {"\x1b[1;33m"},
+                _ => {""},
             };
             let color_post = "\x1b[0m";
             use core::fmt::Write;
@@ -153,9 +154,9 @@ macro_rules! serial_println_prefixed {
             let mut writer = $crate::UartWriter;
             let prefixed = format!("[{:^11}] ", module_path!().split("::").last().unwrap_or("unknown").to_uppercase());
             write!(writer, "{}", prefixed).ok();
-            write!(writer, color_pre).ok();
-            write!(writer, formatted).ok();
-            writeln!(writer, color_post);
+            write!(writer, "{}", color_pre).ok();
+            write!(writer, "{}", formatted).ok();
+            writeln!(writer, "{}", color_post);
         }
     };
     ($fmt:expr ; color: $color:literal) => {

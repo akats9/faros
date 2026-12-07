@@ -2,12 +2,16 @@
 #![no_main]
 
 #![feature(default_field_values)]
+#![feature(alloc_error_handler)]
+
+extern crate alloc;
 
 mod limine;
 
 use core::panic::PanicInfo;
 use spin::Once;
 
+use crate::arch::generic::exception_init;
 use crate::io::serial::*;
 
 #[used]
@@ -57,6 +61,8 @@ pub extern "C" fn kmain() -> ! {
     }
     
     generic_mm::paging_bringup();
+    exception_init();
+    mm::init_heap();
     
     for fb in fb_response.framebuffers() {
         if fb.memory_model == limine::MEMORY_MODEL_RGB && fb.bpp == 32 {
@@ -67,13 +73,18 @@ pub extern "C" fn kmain() -> ! {
     unsafe { uart_enable_rxim(); }
     serial_println!("\n");
     serial_println!("Hello world");
-    //serial_println_prefixed!("faros" ; color: "gb");
+    serial_println_prefixed!("faros" ; color: "gb");
 
     halt();
 }
 
 #[panic_handler]
 fn panic(_info: &PanicInfo) -> ! {
+    halt()
+}
+
+#[alloc_error_handler]
+fn alloc_error(_layout: core::alloc::Layout) -> ! {
     halt()
 }
 
@@ -100,4 +111,5 @@ pub fn boot_info() -> &'static BootInfo {
 mod arch;
 mod graphics;
 mod io;
+mod mm;
 mod generic_mm;

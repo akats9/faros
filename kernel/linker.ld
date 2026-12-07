@@ -46,4 +46,9 @@ SECTIONS
 
 	. = ALIGN(0x1000);
 	kernel_end = .;
+
+	. = ALIGN(0x1000);
+	heap_start = .;
+	. += 0x2000000;
+	heap_end = .;
 }

@@ -129,6 +129,8 @@ unsafe fn next_table(entry: &mut u64) -> &'static mut [u64; 512] {
 unsafe extern "C" {
     static kernel_start: u8;
     static kernel_end: u8;
+    static heap_start: u8;
+    static heap_end: u8;
 }
 
 pub fn paging_bringup() {
@@ -144,6 +146,16 @@ pub fn paging_bringup() {
     let end_va = ptr::addr_of!(kernel_end) as u64;
     let kernel_len = end_va - start_va;
     map.map_range(kernel_virt, kernel_phys, kernel_len, PTE_NORMAL);
+
+    // Back the kernel heap with mapped frames
+    let heap_start_va = ptr::addr_of!(heap_start) as u64;
+    let heap_end_va = ptr::addr_of!(heap_end) as u64;
+    let mut va = heap_start_va;
+    while va < heap_end_va {
+        let pa = alloc::alloc_frame();
+        map.map_page(VirtualAddress::new(va), pa, PTE_NORMAL);
+        va += PAGE_SIZE;
+    }
 
     // HHDM: every usable / reclaimable / kernel / framebuffer PA
     let Some(memmap) = MEMMAP_REQUEST.response() else { halt(); };
